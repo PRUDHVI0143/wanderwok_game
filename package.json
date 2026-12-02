@@ -1,0 +1,14 @@
+{
+  "name": "wanderwok",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "scripts": {
+    "start": "node scripts/local.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/account.test.mjs",
+    "dev": "node scripts/local.mjs --preview"
+  }
+}

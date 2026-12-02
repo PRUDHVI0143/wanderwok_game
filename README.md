@@ -1,40 +1,25 @@
-# Wanderwok v12
+# Wanderwok
 
-Wanderwok is a single-player, open-world browser game. Everything needed to play and edit it is in this folder.
+Wanderwok is an open-world browser adventure. Players sign in, enter the welcome screen, then choose a male or female explorer, name, skin tone, hair color, coat, scarf and headwear. Their name, look, inventory, experience, companions and world are saved under their account.
 
-## Play
+## Play locally
 
-Extract the entire ZIP, then double-click `dist/index.html` and select **Start adventure**. Keep the files and folders together.
-
-For development and a consistent save location, open a terminal in the extracted `Wanderwok-v12` folder and run the following command with Python 3.
+Use Node.js 22.16 or newer. From the extracted project folder, run:
 
 ```sh
-python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
+npm start
 ```
 
-On Windows, use `py -m http.server 8000 --bind 127.0.0.1 --directory dist`. Open http://127.0.0.1:8000 in your browser. Press Ctrl+C in the terminal to stop the server. Saves use your browser’s local storage. Return to the same browser and address to continue.
+Open http://127.0.0.1:3000 and select **Local development login**. The loopback-only server creates a local explorer and saves to `.wanderwok-local/players.sqlite`. Restarting the server preserves the adventure. Press Ctrl+C to stop it. The local server uses Node's built-in SQLite and needs no npm install.
 
-## Controls
+## Play on a phone
 
-| Action | Key |
-| --- | --- |
-| Move | WASD or arrow keys |
-| Run | Hold Shift while moving |
-| Jump or dodge | Space or R |
-| Gather, interact, or use the equipped tool | E |
-| Select a tool | 1–8 |
-| Open bag or eat quick food | I or Q |
-| Craft or build | C or B |
-| Field notes or world atlas | J or M |
-| Change camera view | V |
+Drag the lower-left joystick and tap the right-side action buttons. On a keyboard use WASD or arrows, Shift to run, Space to jump, E to interact and I for the bag. Open the player's name above Field notes to check cloud save status, save immediately or sign out. To change your explorer's appearance, return to the welcome screen and continue your adventure.
 
-The **Controls** button lists keyboard and touch controls. Open **Field Journal → Supplies & first camp** to track the materials for a campfire.
+## Source and hosting
 
-## Edit the game
+The editable game files and media are in `dist/`. The private player API is in `worker/index.mjs`, the build script is in `scripts/build.mjs`, and the database schema migrations are in `drizzle/`. Run `npm test` for storage and account-isolation checks. Run `npm run build` to generate the deployable Worker.
 
-- `dist/index.html` loads the game interface and scripts. The editable JavaScript and CSS in `dist/` run directly in the browser.
-- `dist/game.js` handles the world, input and game loop. See `survival.js` for hunger and XP, `combat.js` for monster encounters, and `dungeons.js` for dungeon generation and play.
-- `dist/media/` contains the packaged media. The art modules draw the world, creatures and effects on the canvas.
-- `.openai/hosting.json` records the original Sites deployment. For another static host, publish the contents of `dist/`.
+Hosted play uses Sites Sign in with ChatGPT and a D1 binding named DB. The host supplies the authenticated user identity to the Worker. The public landing page offers sign-in, and the player API requires an authenticated session. The local development login is only part of the loopback server. The ZIP contains game source and schema; player records stay in the database.
 
-Game source commit `1d5e04c13d4872a08d6119dc8a21fdf4e4de4443`.
+For a new account, the character screen offers a one-time import when an earlier Wanderwok browser save is available. In play, the client queues changes on the device between cloud writes. If two sessions save the same world, the older session can download its pending progress and reload the cloud version.

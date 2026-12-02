@@ -60,17 +60,10 @@ function surface(x,y){
 const trailY=x=>23+Math.sin(x/60)*11-x*.37;
 function pathAt(x,y){return Math.abs(y-trailY(x))<5+noise(x,y,22,44)*4 && Math.abs(x)<320;}
 function fresh(){return {p:{x:0,y:0},bag:{wood:0,stone:0,berries:0,arrows:0,provisions:0,cakes:0,stew:0,broth:0},trails:trailSave(),friends:[],builds:[],tools:{},gathered:0,spent:{},felled:{},hunted:{},entrances:{},expeditions:{},dungeon:null,room:null,torchLit:true,view:0,visited:[0],time:0};}
-const saveKey='fernwake-endless-v2';
 function load(){
- try{
-  const raw=localStorage.getItem(saveKey);
-  if(raw){const r=JSON.parse(raw);if(Number.isFinite(r.p?.x)&&Number.isFinite(r.p?.y)&&r.bag&&Array.isArray(r.friends)&&Array.isArray(r.builds))return {...fresh(),...r,trails:{...trailSave(),...r.trails},bag:{...fresh().bag,...r.bag}};}
-  const old=JSON.parse(localStorage.getItem('fernwake-v1'));
-  if(old?.p&&old.bag){
-   const migrate=o=>({...o,x:(o.x-690)*.5,y:(o.y-620)*.5});
-   const s=fresh();s.p=migrate(old.p);s.bag={...s.bag,...old.bag};s.gathered=old.gathered||0;s.builds=(old.builds||[]).map(migrate);s.friends=(old.friends||[]).map(f=>({...migrate(f),id:'legacy-'+f.id,phase:0}));return s;
-  }
- }catch{}return fresh();
+ const r=Account.world;
+ if(!r)return fresh();
+ return {...fresh(),...r,trails:{...trailSave(),...r.trails},bag:{...fresh().bag,...r.bag}};
 }
 const state=load();state.journey=loadJourney(state.journey,state.p);seasonIndex=seasonAt(state.time);lowWater=tideLow(state.time);
 const campChunks=new Map();
@@ -102,7 +95,11 @@ function reclaimBlock(b){
  state.bag.wood+=r.wood;state.bag.stone+=r.stone;swingStart=t;miniAt=-10;
  say('Recovered '+recipeCost(r)+'.');
 }
-function save(){if(!playing)return;try{localStorage.setItem(saveKey,JSON.stringify({...state,equipped:selection,friends:state.friends.map(({id,x,y,kind,post,phase,stay})=>({id,x,y,kind,post,phase,stay}))}));}catch{}}
+function save(){
+ if(!playing)return;
+ const snapshot={...state,equipped:selection,friends:state.friends.map(({id,x,y,kind,post,phase,stay})=>({id,x,y,kind,post,phase,stay}))};
+ Account.saveWorld(snapshot);
+}
 function land(x,y){
  const base=surface(x,y);
  if((base.id===5||base.id===6)&&nearbyBuilds(x,y,15).some(b=>sqr(x-b.x,y-b.y)<15*15))return {id:6,level:.03};
@@ -188,9 +185,9 @@ function resize(){
  const rect=world.getBoundingClientRect(),small=rect.width<600;
  const index=views[state.view]?state.view:0;
  zoom=(small?[1.65,1.3,2.2]:[2.25,1.65,3])[index];
- W=Math.ceil(rect.width/zoom);H=Math.ceil(rect.height/zoom);
- world.width=W;world.height=H;chunkBounds='';
- $('viewButton').textContent='View · '+views[index]+'  [V]';
+ const width=Math.max(1,Math.ceil(rect.width/zoom)),height=Math.max(1,Math.ceil(rect.height/zoom));
+ if(W!==width||H!==height){W=width;H=height;world.width=W;world.height=H;chunkBounds='';}
+ $('viewName').textContent='View · '+views[index];
 }
 function changeView(){state.view=(state.view+1)%views.length;resize();save();}
 function stream(){
@@ -359,11 +356,10 @@ function update(dt){
  const previousX=p.x,previousY=p.y;
  if(dodgeMotion)moveDodge(p,dt);
  else{
-  let dx=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
-  let dy=Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));
+  let {x:dx,y:dy}=movementDirection();
   if(point){dx=point.x-p.x;dy=point.y-p.y;if(Math.hypot(dx,dy)<3){point=null;dx=dy=0;}}
   const terrainSpeed=currentCabin||activeDungeon ? .85 : trailSpeed(current);
-  const length=Math.hypot(dx,dy),speed=(keys.has('shift')?91:55)*terrainSpeed,smooth=1-Math.exp(-dt*(length?13:22));
+  const length=Math.hypot(dx,dy),speed=(running()?91:55)*terrainSpeed*(point?1:Math.min(1,length)),smooth=1-Math.exp(-dt*(length?13:22));
   vX=lerp(vX,length?dx/length*speed:0,smooth);vY=lerp(vY,length?dy/length*speed:0,smooth);
   const nextX=p.x+vX*dt,nextY=p.y+vY*dt;
   if(!jumpHeight&&length){
@@ -384,7 +380,7 @@ function update(dt){
  if(!tickCombat(dt,p))return;
  if(activeDungeon){flyArrows(dt);updateDungeonView(p,dt);return;}
  if(currentCabin){
-  if(t-uiAt>.12){uiAt=t;near=roomTarget();$('context').textContent=blueprint?'E · Place '+blueprint.name:near?'E · '+actionText(near):selection==='torch'?'E · Toggle torch':'';refreshSkyHud();}
+  if(t-uiAt>.12){uiAt=t;near=roomTarget();$('context').textContent=blueprint?usePrompt('Place '+blueprint.name):near?usePrompt(actionText(near)):selection==='torch'?usePrompt('Toggle torch'):'';refreshSkyHud();}
   return;
  }
  discoverPlace(sectorId(p));
@@ -406,7 +402,7 @@ function update(dt){
  const d=distance(f,aim);f.moving=d>3;
  if(d>3){f.face=aim.x>=f.x?1:-1;const step=Math.min(d,Math.max(100,d*4)*dt);f.x+=(aim.x-f.x)*step/d;f.y+=(aim.y-f.y)*step/d;}
  });
- if(t-uiAt>.16){uiAt=t;refreshRoute();near=target(selection);$('context').textContent=blueprint?'E · Place '+blueprint.name+'  /  Esc · Cancel':selection==='build'?'E · Choose blueprint':selection==='sword'?'E · Swing trailblade':selection==='bow'?'Click / tap to shoot · E aims at marker':near?'E · '+actionText(near):selection==='torch'?'E · Toggle torch':'';$('coords').textContent='X '+Math.round(p.x)+'  /  Y '+Math.round(p.y);refreshSkyHud();}
+ if(t-uiAt>.16){uiAt=t;refreshRoute();near=target(selection);$('context').textContent=blueprint?usePrompt('Place '+blueprint.name)+(touchLayout?.matches?'':'  /  Esc · Cancel'):selection==='build'?usePrompt('Choose blueprint'):selection==='sword'?usePrompt('Swing trailblade'):selection==='bow'?aimPrompt():near?usePrompt(actionText(near)):selection==='torch'?usePrompt('Toggle torch'):'';$('coords').textContent='X '+Math.round(p.x)+'  /  Y '+Math.round(p.y);refreshSkyHud();}
 }
 const artCache=new Map();
 function stamp(o){
@@ -482,7 +478,7 @@ function draw(){
  }
 }
 function menu(title,intro){
- fireside=null;$('panel').classList.remove('recipes','inventory','fireside');keys.clear();point=null;vX=vY=0;$('panelTitle').textContent=title;$('panelStatus').textContent='';
+ resetTouchControls();fireside=null;$('panel').classList.remove('recipes','inventory','fireside');keys.clear();point=null;vX=vY=0;$('panelTitle').textContent=title;$('panelStatus').textContent='';
  const body=$('panelBody');body.replaceChildren();
  if(intro){const p=document.createElement('p');p.textContent=intro;body.append(p);}
  if(!$('panel').open)$('panel').showModal();return body;
@@ -499,7 +495,7 @@ function destination(id){
  }
  return null;
 }
-function travel(p){cancelDodge();glide=0;scout=null;clearPassage();if(activeDungeon){state.dungeon=null;syncDungeon();resetMotion();}footprints.length=0;stepDistance=0;if(currentCabin){state.room=null;syncCabin();}shots.length=0;jumpHeight=jumpSpeed=0;landing=null;blueprint=null;Object.assign(state.p,p);cam={...state.p};for(const f of state.friends)if(f.post==null&&!f.stay){f.x=p.x-12;f.y=p.y+4;}
+function travel(p){resetTouchControls();cancelDodge();glide=0;scout=null;clearPassage();if(activeDungeon){state.dungeon=null;syncDungeon();resetMotion();}footprints.length=0;stepDistance=0;if(currentCabin){state.room=null;syncCabin();}shots.length=0;jumpHeight=jumpSpeed=0;landing=null;blueprint=null;Object.assign(state.p,p);cam={...state.p};for(const f of state.friends)if(f.post==null&&!f.stay){f.x=p.x-12;f.y=p.y+4;}
  vX=vY=0;point=null;chunkBounds='';uiAt=-1;miniAt=-10;near=null;save();$('panel').close();}
 function atlas(){
  const body=menu('World atlas','Choose a trailhead, or keep exploring on foot. New terrain appears in every direction.');
@@ -521,17 +517,17 @@ function choose(slot){
  selection=slot;hud();save();
 }
 document.querySelectorAll('[data-icon]').forEach(Art.icon);
-document.querySelectorAll('[data-slot]').forEach(b=>b.onclick=()=>choose(b.dataset.slot));
+document.querySelectorAll('[data-slot]').forEach(b=>bindTapAction(b,()=>choose(b.dataset.slot)));
 $('notesButton').onclick=fieldNotes;$('minimap').onclick=atlas;$('guideButton').onclick=guide;$('close').onclick=()=>$('panel').close();
 $('viewButton').onclick=changeView;$('skyForecast').onclick=showForecast;
 $('bagButton').onclick=openBag;
 $('supplyButton').onclick=firstCampMenu;
 $('trailRoute').onclick=()=>{if(state.trails.supply)firstCampMenu();else pinMenu();};
-$('quickEat').onclick=quickEat;
-$('dodgeAction').onclick=dodge;
+bindTapAction($('quickEat'),quickEat);
+bindTapAction($('dodgeAction'),dodge);
 $('craftButton').onclick=()=>recipeMenu();
-$('touchUse').onclick=()=>interact();$('touchJump').onclick=jump;
-const runButton=$('touchRun');runButton.onpointerdown=e=>{runButton.setPointerCapture(e.pointerId);keys.add('shift');};runButton.onlostpointercapture=()=>keys.delete('shift');
+bindTapAction($('touchUse'),()=>interact());bindTapAction($('touchJump'),jump);
+bindTouchControls();
 $('journalHead').onclick=()=>{const open=$('tasks').hidden;$('tasks').hidden=!open;$('fold').textContent=open?'−':'+';$('journalHead').setAttribute('aria-expanded',String(open));};
 if(innerWidth<=700)$('journalHead').click();
 const iconSvg=(paths)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths+'</svg>';
@@ -557,11 +553,8 @@ addEventListener('keydown',e=>{
  if(k==='escape'&&blueprint){blueprint=null;say('Placement cancelled.');}else if(k==='f'&&selection==='torch'){toggleTorch();}else if(k==='v'&&!currentCabin){changeView();}else if(k==='c'){recipeMenu();}else if(k==='e'){interact();}else if(k==='m')atlas();else if(k==='b')buildMenu();else if(k==='?')guide();else if(/^[1-8]$/.test(k))choose(['hand','wood','stone','berries','build','sword','bow','torch'][Number(k)-1]);
 });
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-for(const b of document.querySelectorAll('[data-dir]')){
- b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);point=null;keys.add(b.dataset.dir);};b.onlostpointercapture=()=>keys.delete(b.dataset.dir);
-}
 world.onpointerdown=e=>{
- if(passage)return;
+ if(!playing||passage||$('panel').open||(stick.pointer!==null&&selection!=='bow'))return;
  const r=world.getBoundingClientRect();
  if(activeDungeon){
   const offset=dungeonCamera(),aim={x:offset.x+(e.clientX-r.left)*W/r.width,y:offset.y+(e.clientY-r.top)*H/r.height};
@@ -583,6 +576,11 @@ world.onpointerdown=e=>{
  }
  point=aim;
 };
-addEventListener('blur',()=>{keys.clear();point=null;save();});addEventListener('pagehide',save);addEventListener('resize',resize);
+function pauseInputs(){resetTouchControls();keys.clear();point=null;vX=vY=0;save();}
+addEventListener('blur',pauseInputs);
+addEventListener('pagehide',pauseInputs);
+document.addEventListener?.('visibilitychange',()=>{if(document.hidden)pauseInputs();});
+addEventListener('resize',()=>{resetTouchControls();resize();});
+if(typeof ResizeObserver==='function')new ResizeObserver(()=>resize()).observe(world);
 let last=performance.now();function frame(now){const dt=Math.min(.055,(now-last)/1000);last=now;if(playing){update(dt);draw();drawPassage();}requestAnimationFrame(frame);}
-setupDungeonLandmarks();setupTrails();setupTrials();syncCabin();syncDungeon();resize();hud();refreshSkyHud();showWelcome();requestAnimationFrame(frame);
+setupDungeonLandmarks();setupTrails();setupTrials();syncCabin();syncDungeon();resize();hud();refreshSkyHud();startExplorer();requestAnimationFrame(frame);

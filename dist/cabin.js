@@ -19,7 +19,7 @@ function syncCabin(){
  uiAt=-1;
 }
 function resetMotion(){
- cancelDodge();glide=0;footprints.length=0;stepDistance=0;keys.clear();point=null;vX=vY=0;jumpHeight=jumpSpeed=0;landing=null;near=null;blueprint=null;shots.length=0;
+ resetTouchControls();cancelDodge();glide=0;footprints.length=0;stepDistance=0;keys.clear();point=null;vX=vY=0;jumpHeight=jumpSpeed=0;landing=null;near=null;blueprint=null;shots.length=0;
 }
 function enterCabin(house,fromAtlas=false){
  beginPassage(house,fromAtlas);resetMotion();state.room={houseId:house.id,x:0,y:32};back=true;vertical=-1;

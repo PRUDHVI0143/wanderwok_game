@@ -125,7 +125,7 @@ function updateDungeonHud(){
  $('dungeonGoal').textContent=activeDungeon.grotto?(p.claimed?'Pearl bed gathered':'Explore the pearl bed'):p.claimed?'Relic recovered':n===2?(p.guardian?'Claim the relic':'Meet the guardian'):n+' / 2 waystones lit';
  if(activeDungeon.combat){const n=encounterFor(activeDungeon).foes.length;$('dungeonGoal').textContent=p.claimed?'Relic recovered':n?n+' monsters remaining':'Reliquary unlocked';}
  const m=dungeonTarget();
- $('context').textContent=selection==='sword'?'E · Swing trailblade':selection==='bow'?'Click to shoot · E to aim ahead':m?'E · '+dungeonPrompt(m):'';
+ $('context').textContent=selection==='sword'?usePrompt('Swing trailblade'):selection==='bow'?aimPrompt():m?usePrompt(dungeonPrompt(m)):'';
 }
 function dungeonUse(){
  const d=activeDungeon,marker=dungeonTarget(),progress=progressFor(d);

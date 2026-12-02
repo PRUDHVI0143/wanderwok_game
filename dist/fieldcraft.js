@@ -95,8 +95,7 @@ const dodgeSpan=.22,dodgePause=1.65;
 let dodgeMotion=null,dodgeReady=0,dodgeGuard=0,actionDisplay='';
 function dodge(){
  if(!playing||passage||$('panel').open||inputAirborne()||currentCabin||(!activeDungeon&&current===5)||state.time<dodgeReady)return;
- let dx=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
- let dy=Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));
+ let {x:dx,y:dy}=movementDirection();
  const p=state.dungeon||state.p;
  if(!dx&&!dy&&point){dx=point.x-p.x;dy=point.y-p.y;}
  if(Math.hypot(dx,dy)<.01){dx=vertical?0:face;dy=vertical;}
@@ -129,7 +128,7 @@ function updateQuickActions(){
 function controlsMenu(){
  const body=menu('Explorer controls','');
  const groups=[
-  ['Movement',[['WASD / arrows','Move · use the direction pad on touchscreens'],['Shift / Space','Run while moving / jump'],['R','Dodge in your movement or facing direction'],['V','Change camera distance']]],
+  ['Movement',[['WASD / arrows','Move · drag the joystick on touchscreens'],['Shift / Space','Run while moving / jump'],['R','Dodge in your movement or facing direction'],['V','Change camera distance']]],
   ['Survival',[['E / Use','Gather, interact, or strike with the equipped tool'],['1–8','Equip a tool from the hotbar'],['Click / tap','Aim and shoot with a bow, or walk to a spot'],['Q / Eat','Eat the ration selected in your bag'],['F','Toggle an equipped torch']]],
   ['Camp and travel',[['I','Open your bag and choose quick food'],['C / B','Craft gear / choose a structure to place with E'],['Esc','Close a window or cancel placement'],['J','Open field notes, supply tracking, and treasure maps'],['M','Open the atlas for trailheads and dungeon entry levels']]]
  ];
@@ -144,5 +143,6 @@ function controlsMenu(){
   'Select the sky strip for the forecast. Select your level for XP rewards.',
   'Enter a dungeon with a free hand. Follow its objective, collect the relic and walk over dropped loot. Visit Willow Post for village requests.'
  ])body.append(bagElement('p','',line));
+ body.append(bagElement('p','','On a phone, drag the joystick to move. A short drag walks slowly. Hold Run with your other thumb to sprint, or tap Jump, Use, or Dodge while steering.'));
  if(playing)menuButton(body,'Supplies & first camp',firstCampMenu);
 }

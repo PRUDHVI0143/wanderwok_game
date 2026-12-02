@@ -65,7 +65,7 @@ function eatRation(key){
  trailNotice(food.name+' · +'+(Math.ceil(j.hp)-oldHp)+' HP, +'+(Math.ceil(j.hunger)-oldFood)+' hunger'+(mealRecipes[key]?' · '+mealRecipes[key].detail:''));
 }
 function tickSurvival(dt){
- const j=state.journey,pace=keys.has('shift')&&Math.hypot(vX,vY)>20?1.7:1;
+ const j=state.journey,pace=running()&&Math.hypot(vX,vY)>20?1.7:1;
  j.hunger=Math.max(0,j.hunger-dt*pace/11);
  if(j.hunger===0){j.hp-=dt/4;if(j.hp<=0){recoverExplorer();return false;}}
  if(t>eventUntil)$('survivalEvent').hidden=true;
@@ -81,10 +81,17 @@ function clearDungeonReward(d){
  const enc=encounterFor(d),p=state.dungeon;
  gainXp('dungeon');dropTreasure(enc,p.x,p.y,2);
 }
-function showWelcome(){
- const saved=(()=>{try{return !!(localStorage.getItem(saveKey)||localStorage.getItem('fernwake-v1'));}catch{return false;}})();
- $('startGame').textContent=saved?'Continue adventure':'Start adventure';
- $('welcomeSave').textContent=saved?'Level '+state.journey.level+'  ·  '+(activeDungeon?.name||(currentCabin?'Timber cabin':habitats[current].name)):'Mossfall Meadow  ·  Level 1';
- $('startGame').onclick=()=>{if(playing)return;playing=true;$('welcome').hidden=true;document.querySelector('header').inert=false;document.querySelector('main').inert=false;last=performance.now();save();world.focus?.();};
- $('welcomeControls').onclick=()=>guide();$('vitals').onclick=progressionMenu;
+function startExplorer(){
+ playing=true;
+ document.querySelector('header').inert=false;document.querySelector('main').inert=false;
+ $('vitals').onclick=progressionMenu;
+ $('playerName').textContent=Account.profile.name;
+ $('playerCard').onclick=()=>{
+  const body=menu(Account.profile.name,'Player account');
+  const status=bagElement('p','','');status.id='accountSaveStatus';body.append(status);Account.refreshStatus();
+  menuButton(body,'Save now',()=>{save();Account.flush();});
+  menuButton(body,'Save and sign out',async()=>{save();if(await Account.flush())location.assign('/signout-with-chatgpt?return_to=%2F');});
+  if(Account.blocked)menuButton(body,'Reload account',()=>location.reload());
+ };
+ last=performance.now();world.focus?.();save();
 }

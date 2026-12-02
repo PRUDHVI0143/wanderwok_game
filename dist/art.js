@@ -74,9 +74,39 @@ const rangerFaces={
  side: ['khhffffsk.','khhssffsk.','khhhfkdffk','.khhffffk.','..khsssk..','...kkssk..'],
  back: ['khhHbHHhhk','kHhhHbHhhk','khHHhhHhhk','.khhHhhhk.','..khhhhk..','...ksssk..']
 };
+const femaleFaces={
+ front:['khHhhffhhk','khHfffffhk','khdkffkdhk','khfsfffshk','.ksfffssk.','..kssssk..'],
+ side: ['khHhhffssk','khHhhffffk','khhhhfkdsk','khHhhfffsk','.khhsffsk.','..khsssk..'],
+ back: ['khHHhhhhhk','khhHHhHHhk','khhhHhHhhk','.khHhhHhk.','..khHHhk..','...khhk...']
+};
+// Each overlapping link follows the previous one, keeping the braid attached as the explorer moves.
+function drawBraid(g,p,x,y,drift){
+ for(let link=0;link<3;link++){
+  const left=x+Math.round(drift*link/2),top=y+3*link;
+  px(g,left+1,top,3,4,p.k);px(g,left,top+1,5,2,p.k);
+  px(g,left+1,top+1,3,2,p.h);px(g,left+1+(link%2),top+1,1,1,p.H);
+ }
+ const tip=x+drift;
+ px(g,tip+1,y+9,3,2,p.c);px(g,tip+2,y+11,2,2,p.h);
+}
 const rangerColors={k:'#303a35',t:'#c49857',l:'#f2d394',b:'#916640',r:'#954d42',c:'#dd7957',y:'#f4d496',e:'#567a64',E:'#a9cc96',h:'#77513f',H:'#aa7653',s:'#c88e6a',f:'#f3c69b',d:'#343e38'};
+const looks={
+ avatar:[['Male'],['Female']],
+ skin:[['Honey','#f3c69b','#c88e6a'],['Umber','#ad765a','#77513e'],['Chestnut','#cc9370','#935e49'],['Porcelain','#f4d5c4','#cd9d90']],
+ hair:[['Walnut','#77513f','#aa7653'],['Midnight','#393847','#686276'],['Copper','#985337','#c48858'],['Silver','#abb5ad','#dbd9c9']],
+ coat:[['Moss','#46716a','#79a18a','#355953'],['Tide','#426c8a','#79a5bc','#2d4a68'],['Mulberry','#845672','#b98aa4','#5e3f58'],['Ochre','#aa7850','#d9aa72','#79563d']],
+ scarf:[['Ember','#954d42','#dd7957'],['Saffron','#b1813c','#f4c55f'],['Glacier','#568a9a','#9bd2d5'],['Heather','#805e98','#b899d5']],
+ headwear:[['Trail hat','#c49857'],['Hood','#6e887c'],['Bare head','#ba8c6a']]
+};
+let dressed,headwear=0,female=false;
+function dress(look={}){
+ const pick=key=>(looks[key][look[key]]||looks[key][0]);
+ const [,f,s]=pick('skin'),[,h,H]=pick('hair'),[,coat,light,shade]=pick('coat'),[,r,c]=pick('scarf');
+ dressed={...rangerColors,f,s,h,H,coat,light,shade,r,c};headwear=look.headwear||0;female=look.avatar===1;
+}
+dress();
 function explorer(g,face,back,step,swim,moving,vertical,height=0,seated=false){
- const p=rangerColors,swing=moving?Math.sin(step):0,leg=Math.round(swing*2);
+ const p=dressed,swing=moving?Math.sin(step):0,leg=Math.round(swing*2);
  const airborne=height>2,bob=moving&&!seated&&!airborne?Math.round(Math.abs(swing)):0;
  const bodyY=(seated?3:0)+(swim?5:0)+bob;
  const side=!back&&vertical===0;
@@ -94,9 +124,15 @@ function explorer(g,face,back,step,swim,moving,vertical,height=0,seated=false){
  }
  g.translate(0,bodyY);
  // Split coat hem retains the leg silhouette while the cross-body strap catches light.
- poly(g,[[-5,-16],[-1,-17],[4,-16],[6,-13],[5,-8],[5,-5],[1,-5],[0,-7],[-2,-5],[-6,-5],[-5,-12]],p.k);
- poly(g,[[-4,-15],[0,-16],[4,-15],[4,-10],[3,-7],[1,-7],[0,-9],[-3,-7],[-5,-7]],'#46716a');
- px(g,-4,-14,3,5,'#79a18a');px(g,2,-13,2,5,'#355953');
+ if(female){
+  poly(g,[[-4,-16],[0,-17],[4,-16],[5,-14],[3,-10],[6,-5],[5,-4],[0,-5],[-5,-4],[-6,-5],[-3,-10],[-5,-14]],p.k);
+  poly(g,[[-3,-15],[1,-16],[4,-15],[2,-10],[4,-6],[0,-7],[-4,-6],[-2,-10]],p.coat);
+  px(g,-3,-14,2,4,p.light);px(g,2,-13,1,3,p.shade);
+ }else{
+  poly(g,[[-5,-16],[-1,-17],[4,-16],[6,-13],[5,-8],[5,-5],[1,-5],[0,-7],[-2,-5],[-6,-5],[-5,-12]],p.k);
+  poly(g,[[-4,-15],[0,-16],[4,-15],[4,-10],[3,-7],[1,-7],[0,-9],[-3,-7],[-5,-7]],p.coat);
+  px(g,-4,-14,3,5,p.light);px(g,2,-13,2,5,p.shade);
+ }
  const handMotion=airborne?-1:Math.round(swing);
  if(back){
   px(g,-5,-16,10,9,p.k);px(g,-4,-15,8,7,'#ad8051');px(g,-4,-15,8,3,'#d1a36c');
@@ -108,15 +144,26 @@ function explorer(g,face,back,step,swim,moving,vertical,height=0,seated=false){
   px(g,-6,-11,4,4,'#805a42');px(g,-6,-11,4,1,'#c99863');
  }
  for(const [x,off] of [[-6,handMotion],[4,-handMotion]]){
-  px(g,x,-14+off,3,4,'#334f4d');px(g,x,-14+off,3,2,'#7a9a83');
+  px(g,x,-14+off,3,4,p.shade);px(g,x,-14+off,3,2,p.light);
   px(g,x,-10+off,3,3,'#956f4d');px(g,x+1,-9+off,2,2,p.f);
  }
  // The rust-coloured scarf reads from above even with the backpack showing.
  const flutter=airborne?-2:moving?Math.round(Math.sin(step*.8)*2):0;
  poly(g,[[-3,-17],[-7,-15],[-10,-13+flutter],[-12,-14+flutter],[-11,-11+flutter],[-7,-12+flutter],[-3,-15]],p.r);
  px(g,-11,-13+flutter,3,1,p.c);px(g,-4,-18,9,3,p.r);px(g,-3,-17,7,1,p.c);px(g,2,-15,2,2,p.c);
- const head=back?rangerFaces.back:side?rangerFaces.side:rangerFaces.front;
- sprite(g,head,p,-5,-22);sprite(g,rangerHat,p,-9,-30);
+ const faces=female?femaleFaces:rangerFaces;
+ if(female)drawBraid(g,p,back?-2:side?-8:-6,back?-20:-21,(side?-2:0)+Math.round(swing));
+ const head=back?faces.back:side?faces.side:faces.front;
+ sprite(g,head,p,-5,-22);
+ if(headwear===0)sprite(g,rangerHat,p,-9,-30);
+ else if(headwear===1){
+  poly(g,[[-6,-20],[-6,-25],[-2,-28],[3,-27],[6,-23],[6,-18],[4,-17],[3,-22],[-3,-23],[-4,-18]],p.k);
+  poly(g,[[-5,-21],[-5,-25],[-1,-27],[3,-26],[5,-23],[5,-19],[3,-23],[-3,-24]],p.coat);
+  px(g,-3,-26,4,1,p.light);
+ }else{
+  poly(g,[[-5,-21],[-5,-24],[-2,-26],[2,-26],[5,-24],[5,-20],[3,-21],[1,-23],[-1,-22],[-3,-22]],p.h);
+  px(g,-3,-25,4,1,p.H);px(g,-4,-24,2,1,p.H);
+ }
  if(swim){px(g,-5,-5,3,1,'#c0dac9');px(g,4,-6,3,1,'#c0dac9');}
  g.restore();
 }
@@ -241,5 +288,5 @@ function icon(canvas){
  if(id==='pick'){poly(g,[[9,4],[14,3],[18,5],[21,9],[21,14],[18,10],[15,7],[9,5],[6,6]],'#bac8b5');px(g,13,5,4,2,'#6f8986');}
  if(id==='hammer'){poly(g,[[12,3],[16,2],[22,8],[18,12],[10,6]],'#83948c');px(g,12,3,4,3,'#d0d1ab');}
 }
-return {hash,px,disk,poly,tree,rock,bush,explorer,animal,structure,heldTool,icon};
+return {looks,dress,hash,px,disk,poly,tree,rock,bush,explorer,animal,structure,heldTool,icon};
 })();
