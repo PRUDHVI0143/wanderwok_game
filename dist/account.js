@@ -9,8 +9,10 @@ const Account=(()=>{
  const uid=()=>crypto.randomUUID();
  let tab;
  try{tab=sessionStorage.getItem('wanderwok-tab')||uid();sessionStorage.setItem('wanderwok-tab',tab);}catch{tab=uid();}
- let owner,slot,remote,profile,world,draft,turn=0,legacy,revision=0,pending=null,inFlight=null,uncertain=null,timer=null,blocked=false;
+ let owner,slot,remote,profile,world,draft,turn=0,legacy,revision=0,pending=null,inFlight=null,uncertain=null,timer=null,blocked=false,staticMode=false;
  let cloudMessage='Saved to your account',gameLoaded=false,loading=false,retained=false;
+ const staticKey='wanderwok:static-account';
+ function readStatic(){return read(staticKey)||{owner:'local-browser',revision:0,writeId:null,profile:null,world:null};}
  function refreshStatus(){
   const dot=get('cloudMark');dot.dataset.state=blocked?'attention':pending?'pending':'saved';
   get('playerCard').title=(profile?.name||'Explorer')+' · '+cloudMessage;
@@ -47,9 +49,15 @@ const Account=(()=>{
   try{
    if(location.protocol==='file:')throw new Error('Run the local server from the project README to use accounts and saves.');
    const r=await fetch('/api/player',{credentials:'same-origin',cache:'no-store'});
-   if(r.status===401){get('loginStatus').textContent='';get('signInLink').hidden=false;return;}
-   if(!r.ok)throw new Error('Your account could not be loaded. Check your connection and try again.');
-   remote=await r.json();owner=remote.owner;revision=remote.revision;profile=remote.profile;world=remote.world;
+   if(r.status===404||r.status===405){
+    staticMode=true;remote=readStatic();cloudMessage='Saved in browser';
+    const signout=document.querySelector('.welcome-account a');if(signout)signout.hidden=true;
+   }else{
+    if(r.status===401){get('loginStatus').textContent='';get('signInLink').hidden=false;return;}
+    if(!r.ok)throw new Error('Your account could not be loaded. Check your connection and try again.');
+    remote=await r.json();
+   }
+   owner=remote.owner;revision=remote.revision;profile=remote.profile;world=remote.world;
    recoverPending();legacy=revision===0?oldAdventure():null;
    get('welcomeSave').textContent=profile?profile.name+' · Level '+(world?.journey?.level||1):'Mossfall Meadow · Level 1';
    get('startGame').textContent=profile?'Continue adventure':'Start adventure';page('welcome');get('startGame').focus();
@@ -116,6 +124,16 @@ const Account=(()=>{
   const a=document.createElement('a');a.href=url;a.download='wanderwok-device-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
  async function send(record,keepalive,reconcile=true){
+  if(staticMode){
+   const nextRev=record.base+1;
+   if(!write(staticKey,{owner,revision:nextRev,writeId:record.id,profile:record.profile,world:record.world})){
+    report('Browser storage is full.');return false;
+   }
+   revision=nextRev;uncertain=null;
+   if(pending?.id===record.id){pending=null;remove(slot);}
+   else if(pending){pending.base=revision;pending.prev=null;retained=write(slot,pending);}
+   report(pending?'Waiting to save':'Saved in browser');return true;
+  }
   try{
    const body=JSON.stringify({owner,base:record.base,writeId:record.id,profile:record.profile,world:record.world});
    const response=await fetch('/api/player',{method:'PUT',headers:{'Content-Type':'application/json'},credentials:'same-origin',body,keepalive:!!keepalive&&new Blob([body]).size<60000});
