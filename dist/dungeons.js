@@ -15,7 +15,7 @@ const dungeonPlans=[
   rooms:[[2,5,5,9],[4,6,10,7],[8,3,10,11],[5,2,10,4],[4,1,6,4],[9,10,15,11],[13,9,16,13],[11,6,13,6],[14,4,18,7]],
   entry:[3,7],stones:[[5,2],[15,12]],gate:[13,6],treasure:[16,6]}
 ];
-dungeonPlans.push(grottoPlan,...deepSites.map((site,i)=>makeDeepSite(site,140+i)));
+dungeonPlans.push(grottoPlan,tideTemple,...deepSites.map((site,i)=>makeDeepSite(site,140+i)));
 const cellKey=(x,y)=>x+','+y;
 const cellCenter=([x,y])=>({x:(x+.5)*dungeonTile,y:(y+.5)*dungeonTile});
 for(const d of dungeonPlans){
@@ -28,7 +28,7 @@ let activeDungeon=null;
 const dungeonLandmarks=[];
 function setupDungeonLandmarks(){
  for(const d of dungeonPlans){
-  if(d.grotto)continue;
+  if(d.grotto||d.temple)continue;
   let mouth=state.entrances[d.id];
   if(!mouth){
    for(let r=0;r<=256&&!mouth;r+=16){
@@ -84,11 +84,11 @@ function enterDungeon(m){
  beginPassage(m);resetMotion();
  state.dungeon={id:m.dungeon.id,...cellCenter(m.dungeon.entry)};
  populateDungeon(m.dungeon,true);syncDungeon();back=true;vertical=-1;
- discoverPlace('dungeon:'+m.dungeon.id);save();say(m.dungeon.combat?'Clear the halls, then open the reliquary.':'Wake both waystones to open the relic chamber.');return true;
+ discoverPlace('dungeon:'+m.dungeon.id);save();say(m.dungeon.temple?'Explore the east and west chambers to open the tide gate.':m.dungeon.combat?'Clear the halls, then open the reliquary.':'Wake both waystones to open the relic chamber.');return true;
 }
 function leaveDungeon(){
  if(!activeDungeon)return;
- const m=activeDungeon.grotto?placeById(state.dungeon.source||'cave'):dungeonLandmarks.find(e=>e.dungeon===activeDungeon);
+ const m=activeDungeon.temple?{...state.p}:activeDungeon.grotto?placeById(state.dungeon.source||'cave'):dungeonLandmarks.find(e=>e.dungeon===activeDungeon);
  beginPassage(m);resetMotion();state.dungeon=null;syncDungeon();
  cam={...state.p};chunkBounds='';$('region').textContent=habitats[current].name;save();say('Back at the dungeon entrance.');
 }
@@ -112,6 +112,7 @@ function dungeonTarget(){
 function dungeonPrompt(marker){
  const progress=progressFor(activeDungeon);
  if(marker.kind==='exit')return 'Return to the surface';
+ if(activeDungeon.temple)return marker.kind==='stone'?'Read the chamber seal':marker.kind==='gate'?'Inspect the tide gate':progress.claimed?'Inspect the plinth':'Recover the astrolabe';
  if(activeDungeon.combat)return progress.claimed?'Inspect empty reliquary':'Open the reliquary';
  if(marker.kind==='secretWall')return progress.secret?'Inspect opened passage':'Tap hollow carving';
  if(marker.kind==='secretCache')return progress.secretLoot?'Inspect empty coffer':'Search hidden coffer';
@@ -123,6 +124,7 @@ function dungeonPrompt(marker){
 function updateDungeonHud(){
  const p=progressFor(activeDungeon),n=p.stones.filter(Boolean).length;
  $('dungeonGoal').textContent=activeDungeon.grotto?(p.claimed?'Pearl bed gathered':'Explore the pearl bed'):p.claimed?'Relic recovered':n===2?(p.guardian?'Claim the relic':'Meet the guardian'):n+' / 2 waystones lit';
+ if(activeDungeon.temple)$('dungeonGoal').textContent=p.claimed?'Astrolabe recovered':n===2?'Recover the astrolabe in the north hall':n+' / 2 tide seals open';
  if(activeDungeon.combat){const n=encounterFor(activeDungeon).foes.length;$('dungeonGoal').textContent=p.claimed?'Relic recovered':n?n+' monsters remaining':'Reliquary unlocked';}
  const m=dungeonTarget();
  $('context').textContent=selection==='sword'?usePrompt('Swing trailblade'):selection==='bow'?aimPrompt():m?usePrompt(dungeonPrompt(m)):'';
@@ -130,6 +132,7 @@ function updateDungeonHud(){
 function dungeonUse(){
  const d=activeDungeon,marker=dungeonTarget(),progress=progressFor(d);
  if(!marker){if(selection==='torch')toggleTorch();else say('Approach a waystone, the relic, or the stairs.');return;}
+ if(d.temple){templeUse(marker);return;}
  if(d.combat){deepVaultUse(d,marker);return;}
  if(d.grotto){grottoUse(marker);return;}
  if(marker.kind==='secretWall'||marker.kind==='secretCache'){sideRoomUse(d,marker);return;}
@@ -159,8 +162,9 @@ function updateDungeonView(p,dt){
  const smooth=1-Math.exp(-dt*7);cam.x=lerp(cam.x,p.x,smooth);cam.y=lerp(cam.y,p.y-4,smooth);
  if(t-uiAt>.13){uiAt=t;updateDungeonHud();drawDungeonMap(mini,96,67);}
 }
-function drawDungeonMap(g,w,h){
- const d=activeDungeon,c=d.colors,s=Math.min(w/21,h/15),ox=(w-s*21)/2,oy=(h-s*15)/2;
+function drawDungeonMap(g,w,h,view){
+ const d=activeDungeon,c=d.colors,s=view?dungeonTile/view.scale:Math.min(w/21,h/15);
+ const ox=view?w/2-view.x/view.scale:(w-s*21)/2,oy=view?h/2-view.y/view.scale:(h-s*15)/2;
  px(g,0,0,w,h,c.void);
  for(const key of d.floor){const [x,y]=key.split(',').map(Number);px(g,ox+x*s,oy+y*s,Math.ceil(s),Math.ceil(s),c.wall);}
  for(const m of d.markers){
@@ -212,10 +216,11 @@ function dungeonTerrain(d){
  for(let i=0;i<8;i++){
   const a=i*Math.PI/4;px(g,Math.cos(a)*18,Math.sin(a)*13,2,2,c.bright);
  }
- g.restore();d.art=cv;return cv;
+ g.restore();if(d.temple)templeInlay(g,d);d.art=cv;return cv;
 }
 function drawDungeonMarker(g,m,d){
  const c=d.colors,progress=progressFor(d);
+ if(d.temple&&templeFixture(g,m))return;
  if(d.grotto&&m.kind==='relic'){
   disk(g,0,1,9,4,c.joint);for(let i=0;i<5;i++)disk(g,-6+i*3,Math.abs(i-2)-2,3,2,c.edge);
   if(!progress.claimed){disk(g,0,-4,4,3,'#e8ddc1');px(g,-1,-6,2,2,'#fff8e0');}return;

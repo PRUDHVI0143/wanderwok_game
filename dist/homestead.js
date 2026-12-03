@@ -10,7 +10,7 @@ function carpentry(house){
    if(['west','east'].includes(id)){
     const x=house.x+(id==='west'?-30:30),y=house.y;
     const blocked=nearbyBuilds(x,y,45).some(o=>o!==house&&Math.abs(o.x-x)<19+(blueprints.find(b=>b.id===o.type)?.rx||8)&&Math.abs(o.y-y)<15);
-    if(blocked||surface(x,y).id===5||insideEntrance(x,y,13,6)||trailReserved(x,y,13,6)){$('panelStatus').textContent='That side needs clear, dry ground.';return;}
+    if(blocked||(house.island?land(x,y):surface(x,y)).id===5||insideEntrance(x,y,13,6)||trailReserved(x,y,13,6)){$('panelStatus').textContent='That side needs clear, dry ground.';return;}
    }
    pay({wood,stone});parts[id]=true;hud();save();carpentry(house);
   };

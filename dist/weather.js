@@ -140,7 +140,7 @@ let lastDial='';
 function refreshSkyHud(){
  const dc=dayClock(state.time),sky=skyAt(current,state.time);
  $('day').textContent=seasons[seasonAt(state.time)]+' · Day '+dc.day;$('worldClock').textContent=dc.time;
- $('weather').textContent=conditions[sky.kind].name;$('dayPhase').textContent=dc.phase;
+ $('weather').textContent=state.island==='reef'?'Underwater dome':conditions[sky.kind].name;$('dayPhase').textContent=dc.phase;
  const key=[current,dc.time,sky.kind,Math.floor(sky.blend*5)].join('/');
  if(key!==lastDial){lastDial=key;drawSkyStrip($('skyDial').getContext('2d'),168,28,state.time,sky,t);}
 }

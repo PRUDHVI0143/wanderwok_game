@@ -1,4 +1,5 @@
 'use strict';
+function flies(form){return form==='bird'||form==='moth'||form==='owl';}
 // Artwork is rendered on a low-resolution pixel grid and enlarged at display time.
 const Art=(()=>{
 const floor=Math.floor;
@@ -105,24 +106,40 @@ function dress(look={}){
  dressed={...rangerColors,f,s,h,H,coat,light,shade,r,c};headwear=look.headwear||0;female=look.avatar===1;
 }
 dress();
-function explorer(g,face,back,step,swim,moving,vertical,height=0,seated=false){
+function explorer(g,face,back,step,swim,moving,vertical,height=0,seated=false,motion=null){
  const p=dressed,swing=moving?Math.sin(step):0,leg=Math.round(swing*2);
- const airborne=height>2,bob=moving&&!seated&&!airborne?Math.round(Math.abs(swing)):0;
- const bodyY=(seated?3:0)+(swim?5:0)+bob;
- const side=!back&&vertical===0;
- shadow(g,airborne?6:8);
+ const airborne=height>2,side=!back&&vertical===0;
+ const walking=motion&&moving&&!airborne&&!seated&&!swim;
+ const pace=motion?.pace||0;
+ const bob=walking?-Math.round(Math.abs(Math.cos(step))*(pace>1?2:1)):moving&&!seated&&!airborne?Math.round(Math.abs(swing)):0;
+ const bodyY=(seated?3:0)+(swim?5:0)+bob+(motion?.breath||0);
+ const lean=side&&walking?Math.round(pace):seated?(motion?.rowLean||0):0;
+ if(!motion?.aboard)shadow(g,airborne?6:8);
  g.save();g.translate(0,-Math.round(height));g.scale(face<0?-1:1,1);
  if(swim){g.beginPath();g.rect(-20,-40,40,40);g.clip();}
  if(seated){
   px(g,-4,-5,9,4,'#435d61');px(g,3,-4,5,3,'#33464c');
   px(g,6,-3,3,5,p.k);px(g,7,0,5,2,'#966846');px(g,6,2,6,1,p.k);
+ }else if(walking){
+  for(let i=0;i<2;i++){
+   const phase=step+i*Math.PI,reach=Math.sin(phase),lift=Math.max(0,Math.cos(phase));
+   const hip=side?(i?0:-3):(i?2:-4),hipY=-7+bob;
+   const toe=side?hip+Math.round(reach*(2+2*pace)):hip;
+   const toeY=Math.round(side?-lift*(2+pace):reach*2-lift*pace);
+   const knee=side?Math.round((hip+toe)/2+lift*(1+pace)):hip;
+   const kneeY=Math.round((toeY+hipY)/2)-1;
+   poly(g,[[hip-1,hipY-1],[hip+3,hipY],[knee+3,kneeY],[toe+2,toeY],[toe-1,toeY],[knee-1,kneeY]],i?'#485d60':'#364b4d');
+   px(g,knee,kneeY,2,2,i?'#647777':'#536467');
+   px(g,toe-1,toeY-2,4,3,p.k);px(g,toe,toeY-2,3,2,'#956c4e');
+   px(g,toe-1,toeY,side?6:5,2,p.k);px(g,toe+1,toeY,side?4:3,1,'#ba9068');
+  }
  }else if(!swim){
   for(const [x,off] of [[-4,airborne?-2:leg],[2,airborne?0:-leg]]){
    px(g,x,-7+off,4,6,'#384b4d');px(g,x+1,-6+off,2,3,'#53676a');
    px(g,x-1,-3+off,5,4,p.k);px(g,x,-3+off,3,2,'#8f6247');px(g,x+1,-1+off,4,1,'#b48a61');
   }
  }
- g.translate(0,bodyY);
+ g.translate(lean,bodyY);
  // Split coat hem retains the leg silhouette while the cross-body strap catches light.
  if(female){
   poly(g,[[-4,-16],[0,-17],[4,-16],[5,-14],[3,-10],[6,-5],[5,-4],[0,-5],[-5,-4],[-6,-5],[-3,-10],[-5,-14]],p.k);
@@ -143,7 +160,17 @@ function explorer(g,face,back,step,swim,moving,vertical,height=0,seated=false){
   px(g,-4,-9,9,2,'#664c3c');px(g,-1,-9,3,2,p.y);
   px(g,-6,-11,4,4,'#805a42');px(g,-6,-11,4,1,'#c99863');
  }
- for(const [x,off] of [[-6,handMotion],[4,-handMotion]]){
+ if(walking||motion?.aboard){
+  for(let i=0;i<2;i++){
+   const shoulder=i?3:-5,stroke=swing*(i?-1:1);
+   let handX=shoulder+(side?Math.round(stroke*(2+pace)):0);
+   let handY=-8+Math.round(side?-Math.abs(stroke)*pace:stroke*(1+pace));
+   if(motion.aboard){handX=i?motion.grip:motion.grip-4;handY=i?-8:-11;}
+   const elbow=Math.round((shoulder+handX)/2)-(side?1:0),elbowY=Math.round((handY-15)/2)+1;
+   poly(g,[[shoulder-1,-15],[shoulder+2,-14],[elbow+2,elbowY],[handX+2,handY],[handX-1,handY],[elbow-1,elbowY]],p.shade);
+   px(g,shoulder-1,-14,3,3,p.light);px(g,handX-1,handY-1,3,3,'#956f4d');px(g,handX,handY,2,2,p.f);
+  }
+ }else for(const [x,off] of [[-6,handMotion],[4,-handMotion]]){
   px(g,x,-14+off,3,4,p.shade);px(g,x,-14+off,3,2,p.light);
   px(g,x,-10+off,3,3,'#956f4d');px(g,x+1,-9+off,2,2,p.f);
  }
@@ -169,15 +196,65 @@ function explorer(g,face,back,step,swim,moving,vertical,height=0,seated=false){
 }
 const beastRows=['...............','..........kk...','.....kkkkkppk..','...kkbbpppbbkk.','..kbbbbbbpppfpk','..kbpbbbbbfffk.','..kpbppppffkk..','...kkpppkkk....'];
 const birdRows=['.......kk.....','......kppk....','..k..kpbfak...','..kpkbbppktt..','...kbwwppk....','....kpwwfk....','.....kffk.....'];
+function fieldAnimal(g,s,v,moving){
+ const phase=Math.sin(v),dark=s.dark,fur=s.color,belly=s.light;
+ if(s.form==='moth'){
+  const span=5+Math.round((1+Math.cos(v))*2);
+  for(const side of [-1,1]){
+   g.save();g.scale(side,1);
+   poly(g,[[0,-7],[span-1,-15],[span+2,-14],[span,-7],[4,-5],[6,-3],[4,0],[1,-3]],dark);
+   poly(g,[[1,-7],[span-1,-13],[span,-12],[span-2,-8],[2,-5]],fur);
+   px(g,span-3,-11,2,2,belly);px(g,3,-5,2,2,s.accent);g.restore();
+  }
+  px(g,-1,-9,2,7,dark);px(g,-2,-11,1,2,belly);px(g,1,-11,1,2,belly);return;
+ }
+ if(s.form==='owl'){
+  const up=phase>0;
+  for(const side of [-1,1]){
+   g.save();g.scale(side,1);
+   poly(g,[[2,-9],[8,up?-10:-3],[12,up?-14:0],[10,up?-7:2],[4,-1]],dark);
+   px(g,5,up?-8:-5,4,2,fur);g.restore();
+  }
+  disk(g,0,-5,5,6,dark);disk(g,0,-5,4,4,fur);px(g,-1,-3,2,1,belly);
+  poly(g,[[-5,-9],[-5,-16],[-2,-13],[2,-13],[5,-16],[5,-9]],dark);
+  disk(g,0,-10,5,4,fur);for(const x of [-2,2]){disk(g,x,-10,2,2,belly);px(g,x,-10,2,1,s.accent);px(g,x,-11,1,2,'#3b3f49');}
+  px(g,0,-9,1,2,'#bd9255');return;
+ }
+ const stride=moving?Math.round(phase*1.5):0;
+ if(s.form==='hare'){
+  g.translate(0,moving?-Math.round(Math.max(0,phase)*3):0);
+  disk(g,-1,-4,6,4,dark);disk(g,-2,-5,5,4,fur);disk(g,-7,-5,2,2,belly);
+  disk(g,3,-9,4,3,fur);px(g,4,-10,1,1,'#373c39');px(g,6,-8,2,1,belly);
+  poly(g,[[1,-10],[-3,-17],[-2,-19],[1,-17],[3,-11]],dark);
+  px(g,3,-20,2,10,fur);px(g,3,-18,1,6,s.accent);
+  disk(g,-3,-3,3,3,fur);px(g,-4,-1,6,2,belly);px(g,4,-2,2,2+Math.max(0,stride),dark);return;
+ }
+ if(s.form==='boar'){
+  for(const x of [-6,3]){px(g,x,-5,3,6+stride,dark);px(g,x+2,-5,2,5-stride,'#534840');}
+  disk(g,-2,-7,9,6,dark);disk(g,-3,-8,8,5,fur);px(g,-11,-9,2,4,dark);
+  for(let j=0;j<5;j++)poly(g,[[-8+j*2,-11],[-7+j*2,-15+(j%2)],[-5+j*2,-11]],dark);
+  disk(g,5,-7,5,4,fur);px(g,5,-12,2,3,dark);px(g,7,-8,1,1,'#302e2c');
+  px(g,8,-6,5,3,s.accent);px(g,11,-6,1,1,dark);px(g,7,-5,2,3,belly);px(g,8,-6,1,2,belly);return;
+ }
+ if(s.form==='seal'){
+  const lift=moving?Math.round(phase):0;
+  poly(g,[[-7,-4],[-13,-8+lift],[-16,-7+lift],[-13,-3],[-16,0],[-12,0],[-5,-2]],dark);
+  disk(g,-2,-4,8,4,dark);disk(g,-2,-5,7,3,fur);
+  disk(g,5,-8,4,4,fur);px(g,6,-9,1,1,'#30484e');disk(g,8,-6,3,2,belly);px(g,9,-8,2,1,dark);
+  for(let i=0;i<4;i++)px(g,-6+i*2,-6+(i%2),1,1,s.accent);
+  poly(g,[[-2,-3],[3,-2],[2,1+lift],[-2,0]],dark);return;
+ }
+}
 function animal(g,c,t,friend){
- const s=c.s, flying=s.form==='bird'||s.form==='moth',isFox=s.form==='fox',isDeer=s.form==='deer',turtle=s.form==='shell';
+ const s=c.s, flying=flies(s.form),isFox=s.form==='fox',isDeer=s.form==='deer',turtle=s.form==='shell';
  const flip=c.face||1, v=t*(flying?6:4)+c.phase, lift=flying?Math.round(6+Math.sin(v*.5)*3):0;
  shadow(g,flying?6:8);g.scale(flip,1);g.translate(0,-lift);
  const P={k:'#424b40',b:s.dark,p:s.color,f:s.light,a:'#2a3433',w:s.accent,t:'#d99f61'};
- if(flying){
+ if(['moth','owl','hare','boar','seal'].includes(s.form)){
+  fieldAnimal(g,s,v,c.moving);
+ }else if(flying){
   sprite(g,birdRows,P,-7,-9);
-  if(s.form==='moth'){disk(g,-2,-8,5,4,s.accent);disk(g,-4,-11,3,2,s.light);}
-  else if(Math.sin(v)>.1){poly(g,[[-2,-4],[-8,-12],[-7,-14],[-3,-12],[1,-7],[1,-4]],s.dark);px(g,-6,-12,3,2,s.accent);}
+  if(Math.sin(v)>.1){poly(g,[[-2,-4],[-8,-12],[-7,-14],[-3,-12],[1,-7],[1,-4]],s.dark);px(g,-6,-12,3,2,s.accent);}
   else{px(g,-4,-5,5,2,s.accent);px(g,-3,-3,4,1,s.light);}
  }else{
   const dy=Math.round(Math.max(0,Math.sin(v))*(c.moving?1:0));g.translate(0,-dy);

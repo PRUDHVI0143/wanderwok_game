@@ -47,7 +47,7 @@ function roomAction(){
  if(o?.type==='wingDoor'){changeWing(o);return;}
  if(o?.type==='display'){displayMenu(o);return;}
  if(o?.type==='door'){leaveCabin();return;}
- if(o?.type==='bed'){sleepToMorning();return;}
+ if(o?.type==='bed'){startBedSleep();return;}
  if(o?.type==='chest'){openChest(o);return;}
  if(o?.type==='bench'){recipeMenu();return;}
  if(o?.type==='lantern'){o.unlit=!o.unlit;save();return;}

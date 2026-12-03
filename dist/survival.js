@@ -74,7 +74,7 @@ function tickSurvival(dt){
 function recoverExplorer(){
  const house=state.builds.find(b=>b.type==='house'),p=house?{x:house.x,y:house.y+17}:{x:0,y:0};
  const j=state.journey;j.hp=j.hunger=capacity(j.level);j.wild.foes=[];
- shots.length=0;resetMotion();travel(p);safeUntil=state.time+8;
+ shots.length=0;resetMotion();travel(p,house?.island);safeUntil=state.time+8;
  updateMeters();save();say('You recovered '+(house?'at your cabin.':'in Mossfall Meadow.')+' Your pack and XP are safe.');
 }
 function clearDungeonReward(d){

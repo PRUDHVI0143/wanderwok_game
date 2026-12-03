@@ -9,7 +9,7 @@ const trialInfo={
 };
 function setupTrials(){
  for(const d of dungeonPlans){
-  if(d.grotto||d.combat)continue;
+  if(d.grotto||d.combat||d.temple)continue;
   const s=trialInfo[d.id];d.markers.push({kind:'secretWall',...cellCenter(s.secret)},{kind:'secretCache',...cellCenter(s.chest)});
   if(state.expeditions[d.id]?.secret)openSecret(d);
  }

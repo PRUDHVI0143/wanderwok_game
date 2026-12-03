@@ -1,6 +1,6 @@
 'use strict';
 const seasons=['Spring','Summer','Autumn','Winter'];
-function trailSave(){return {map:0,islandMap:0,quests:{},observed:{},pins:[],pinSerial:0,cargo:{},meal:null,gear:{},goal:null,anchors:{}};}
+function trailSave(){return {crowns:0,map:0,islandMap:0,quests:{},requests:{},observed:{},pins:[],pinSerial:0,cargo:{},meal:null,gear:{},goal:null,anchors:{}};}
 function seasonAt(clock){return Math.floor((dayClock(clock).day-1)/3)%4;}
 function tideLow(clock){return Math.cos(clock/DAY_SECONDS*4*Math.PI)>.15;}
 let seasonIndex=0,lowWater=true,trailEpoch='',glide=0;
@@ -25,6 +25,7 @@ function setupTrails(){
  }
 }
 function trailGround(x,y){
+ const community=communityGround(x,y);if(community)return community;
  if(x< -143&&x> -209&&y> -72&&y<94){
   const center=-162+Math.sin(y/22)*8-Math.max(y,0)*.28;
   const width=Math.min(5,(y+72)*.4);
@@ -54,7 +55,7 @@ function placeVisible(o){
  if(o.id==='isleCache')return state.trails.islandMap>0;
  return true;
 }
-function trailReserved(x,y,rx=0,ry=0){return trailPlaces.some(o=>Math.abs(x-o.x)<8+rx&&Math.abs(y-o.y)<6+ry);}
+function trailReserved(x,y,rx=0,ry=0){return islandReserved(x,y,rx,ry)||!!townAt(x,y,rx,ry)||trailPlaces.some(o=>Math.abs(x-o.x)<8+rx&&Math.abs(y-o.y)<6+ry);}
 function trailSymbol(o){
  if(o.art==='lost'){Art.animal(ctx,{s:species[0],face:1,moving:false,phase:0},t,false);px(ctx,2,-7,2,3,'#f5c45d');return;}
  TrailArt.draw(ctx,o.art,t,{low:lowWater,opened:o.id==='cache'?state.trails.map===4:state.trails.islandMap===2,active:seasonIndex===0,sailing:false});
@@ -63,12 +64,12 @@ function bearing(a,b){
  const names=['east','southeast','south','southwest','west','northwest','north','northeast'];
  return names[(Math.round(Math.atan2(b.y-a.y,b.x-a.x)/(Math.PI/4))+8)%8];
 }
-function markGoal(o,name=o.name){state.trails.supply=null;supplyTarget=null;miniAt=-10;state.trails.goal={x:o.x,y:o.y,name};save();refreshRoute();}
+function markGoal(o,name=o.name){state.trails.supply=null;supplyTarget=null;miniAt=-10;state.trails.goal={x:o.x,y:o.y,name,island:state.island||null};save();refreshRoute();}
 function refreshRoute(){
  const el=$('trailRoute'),g=state.trails.goal;
  updateSupplyTarget();
- if(state.trails.supply&&!activeDungeon&&!currentCabin){el.hidden=false;el.textContent=supplyHint();return;}
- el.hidden=!g||!!activeDungeon||!!currentCabin;
+ if(state.trails.supply&&!activeDungeon&&!currentCabin&&!state.island){el.hidden=false;el.textContent=supplyHint();return;}
+ el.hidden=!g||!!activeDungeon||!!currentCabin||(g.island||null)!==(state.island||null);
  if(g&&!el.hidden){const n=Math.round(distance(g,state.p));el.textContent=g.name+' · '+(n<12?'here':bearing(state.p,g)+' '+n);}
 }
 function trailNotice(message){$('panel').close();hud();save();say(message);}
@@ -125,7 +126,7 @@ function villageMenu(){
 }
 function dockMenu(){
  const body=menu('Shellstrand landing','Lantern Key lies northeast across the bay. A second island sits beyond its beacon. At low tide, a sandbar leads east to Barnacle Hollow.');
- if(state.trails.gear.sail)menuButton(body,'Launch sailboat',()=>{travel({x:165,y:6});say('Steer with the movement controls. Landing on shore docks the boat.');});
+ if(state.trails.gear.sail)menuButton(body,'Launch sailboat',()=>rideTo('open water','boat',false,()=>{travel({x:165,y:6});say('Steer with the movement controls. Landing on shore docks the boat.');}));
  else menuButton(body,'Make a sailboat',outfitter);
 }
 const expeditionGear=[
@@ -180,10 +181,11 @@ function fieldNotes(){
  menuButton(body,'Supplies & first camp',firstCampMenu);
  menuButton(body,a.map?'Read the wayfarer’s map':'Find the meadow parchment',()=>showMap());
  if(a.islandMap)menuButton(body,'Read the lantern chart',()=>showMap(true));
- menuButton(body,'Creature sketchbook · '+Object.keys(a.observed).length+' / '+species.length,sketchbook);
+ menuButton(body,'Creature sketchbook · '+wildRoster.filter(kind=>a.observed[kind]).length+' / '+wildRoster.length,sketchbook);
  menuButton(body,'Expedition gear',outfitter);
  menuButton(body,'Pins and trail signs',pinMenu);
- menuButton(body,'Village requests',()=>{const b=menu('Village requests','Visit Wren at Willow Post, southeast of Mossfall trailhead.');for(const [k,title] of [['bell','The missing Pipfern'],['heirloom','The stonecutter’s locket']])b.append(bagElement('p','',title+' · '+(['Ask Wren',k==='bell'?'Search southwest of the forked beech':'Search the west wall of Briarroot Barrow','Return to Wren','Complete'][a.quests[k]||0])));menuButton(b,'Mark Willow Post',()=>{markGoal(placeById('village'));trailNotice('Willow Post marked.');});});
+ menuButton(body,'Village jobs & island routes',communityJournal);
+ menuButton(body,'Willow Post requests',()=>{const b=menu('Village requests','Visit Wren at Willow Post, southeast of Mossfall trailhead.');for(const [k,title] of [['bell','The missing Pipfern'],['heirloom','The stonecutter’s locket']])b.append(bagElement('p','',title+' · '+(['Ask Wren',k==='bell'?'Search southwest of the forked beech':'Search the west wall of Briarroot Barrow','Return to Wren','Complete'][a.quests[k]||0])));menuButton(b,'Mark Willow Post',()=>{markGoal(placeById('village'));trailNotice('Willow Post marked.');});});
  if(a.meal&&a.meal.until>state.time)body.append(bagElement('p','',mealRecipes[a.meal.type].name+' · '+Math.ceil(a.meal.until-state.time)+' seconds remaining'));
 }
 function pinMenu(sign){
@@ -207,6 +209,8 @@ function pinMenu(sign){
 }
 function trailMapMarks(g,w,h,x,y,scale){
  const mapPoint=o=>[Math.round((o.x-x)/scale+w/2),Math.round((o.y-y)/scale+h/2)];
+ for(const o of state.island?islandOutposts(villageFor(state.island)):[]){const [xx,yy]=mapPoint(o);disk(g,xx,yy,2,2,o.type==='temple'?'#554469':'#efcb7c');}
+ if(!state.island)for(const v of allTowns){const [xx,yy]=mapPoint(v);px(g,xx-2,yy-2,5,4,'#efdaaa');px(g,xx-3,yy-3,7,2,'#865b47');}
  for(const o of [...state.trails.pins,...(state.trails.goal?[state.trails.goal]:[])]){
   const [xx,yy]=mapPoint(o);px(g,xx,yy-5,1,6,'#333a36');px(g,xx+1,yy-5,4,3,'#f49d72');
  }
@@ -214,5 +218,8 @@ function trailMapMarks(g,w,h,x,y,scale){
 function trailAtlas(body){
  const row=bagElement('div','trail-buttons');body.append(row);
  menuButton(row,'Field notes',fieldNotes);menuButton(row,'Map pins',()=>pinMenu());
- for(const id of ['village','dock','climb','fall']){const o=placeById(id);menuButton(body,o.name,()=>travel(placeByIdPoint(id)));}
+ if(state.island)menuButton(body,'Open island chart',()=>islandGuide(villageFor(state.island)));
+ menuButton(body,'Crownreach · Royal market',()=>roadTrip(capital.name,{x:capital.x,y:capital.y+67}));
+ for(const v of villages)menuButton(body,v.name+' · '+v.ride,()=>roadTrip(v.name,{x:v.x-24,y:v.y+15}));
+ for(const id of ['village','dock','climb','fall']){const o=placeById(id);menuButton(body,o.name,()=>roadTrip(o.name,placeByIdPoint(id)));}
 }

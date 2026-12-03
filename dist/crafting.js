@@ -66,7 +66,8 @@ function placement(){
  const p=state.room||state.p;
  const x=Math.round((p.x+(vertical===0?face*reach:0))/grid)*grid,y=Math.round((p.y+vertical*reach)/grid)*grid;
  if(currentCabin)return {x,y,type:r.id,valid:roomPlacement(x,y,r)};
- const freeWater=[[-1,-1],[1,-1],[-1,1],[1,1],[0,0]].every(([sx,sy])=>surface(x+sx*r.rx,y+sy*r.ry).id!==5);
+ const ground=state.island?land:surface;
+ const freeWater=[[-1,-1],[1,-1],[-1,1],[1,1],[0,0]].every(([sx,sy])=>ground(x+sx*r.rx,y+sy*r.ry).id!==5);
  const freeBuildings=nearbyBuilds(x,y,75).every(b=>{
   if(occupiesWing(b,x,y,r.rx,r.ry))return false;
   const other=blueprints.find(o=>o.id===b.type);
@@ -83,6 +84,7 @@ function placeStructure(){
  if(!affordable(blueprint)){say('You need '+recipeCost(blueprint)+'.');return;}
  pay(blueprint);
  const b={type:spot.type,x:spot.x,y:spot.y};
+ if(state.island&&!currentCabin)b.island=state.island;
  if(spot.type==='chest')b.contents={wood:0,stone:0,berries:0};
  if(currentCabin)furnished(currentCabin).push(b);else{b.id='camp-'+nextBuildId++;state.builds.push(b);indexBuild(b);}
  if(!blueprint.tool||!affordable(blueprint)){say(blueprint.name+' built.');blueprint=null;selection='hand';}

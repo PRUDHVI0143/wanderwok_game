@@ -1,7 +1,7 @@
 'use strict';
 const printTrail=[];
 let nextWildTick=0,nextNightCall=0,scout=null;
-function isNightWild(a){return a.kind===12||a.kind===13;}
+function isNightWild(a){return a.kind===12||a.kind===13||a.kind===16;}
 function nightOut(){const hour=dayClock(state.time).hour;return hour>=19||hour<5;}
 function noteAnimal(a){
  const all=state.trails.observed,k=a.kind,region=land(a.x,a.y).id,day=dayClock(state.time).day;
@@ -11,13 +11,27 @@ function noteAnimal(a){
 }
 function sketchbook(){
  const body=menu('Creature sketchbook','Approach an animal with a free hand to sketch it. Your sketches record where and when you met.');
- for(const [kind,entry] of Object.entries(state.trails.observed)){
-  const s=species[kind];if(!s)continue;
+ const observed=state.trails.observed;
+ function entryRow(kind,entry){
+  const s=species[kind];if(!s)return;
   const row=bagElement('div','sketch-row'),cv=document.createElement('canvas');cv.width=46;cv.height=34;const g=cv.getContext('2d');g.translate(23,26);
   Art.animal(g,{s,kind:+kind,phase:0,face:1,moving:false},0,false);row.append(cv);
-  const copy=bagElement('div','');copy.append(bagElement('strong','',s.name),bagElement('small','',entry.regions.map(i=>habitats[i].name).join(', ')+' · First seen on day '+entry.first),bagElement('small','',(kind>=12?'Active at night. ':'')+wildNotes[s.form]+' Likes berries ('+s.cost+') or provisions.'));row.append(copy);body.append(row);
+  const copy=bagElement('div','');copy.append(bagElement('strong','',s.name),bagElement('small','',entry.regions.map(i=>habitats[i].name).join(', ')+' · First seen on day '+entry.first),bagElement('small','',(isNightWild({kind})?'Active at night. ':'')+wildNotes[s.form]+' Likes berries ('+s.cost+') or provisions.'));row.append(copy);body.append(row);
  }
- if(!Object.keys(state.trails.observed).length)body.append(bagElement('p','','Look for Bramblehart grazing northeast of the meadow trailhead.'));
+ for(const kind of wildRoster){if(observed[kind])entryRow(kind,observed[kind]);}
+ const missing=wildRoster.filter(kind=>!observed[kind]);
+ if(missing.length){
+  body.append(bagElement('h3','pocket-heading','Still to find'));
+  for(const kind of missing){
+   const regions=habitatFauna.flatMap((kinds,i)=>kinds.includes(kind)?[habitats[i].name]:[]);
+   body.append(bagElement('p','',species[kind].name+' · '+regions.join(', ')+(isNightWild({kind})?' · after dusk':'')));
+  }
+ }
+ const archived=Object.keys(observed).map(Number).filter(kind=>species[kind]&&!wildRoster.includes(kind));
+ if(archived.length){
+  body.append(bagElement('h3','pocket-heading','Earlier sightings'));
+  for(const kind of archived)entryRow(kind,observed[kind]);
+ }
  menuButton(body,'Back to field notes',fieldNotes);
 }
 function companionAbility(a,body){
@@ -25,13 +39,13 @@ function companionAbility(a,body){
  if(form==='shell'){
   menuButton(body,'Open travelling panniers',()=>{const chest=state.trails.cargo[a.id]??={contents:{}};chest.title=a.s.name+'’s panniers';openChest(chest);});return;
  }
- const aerial=form==='bird'||form==='moth';
+ const aerial=flies(form);
  menuButton(body,aerial?'Scout a landmark':'Follow a scent',()=>{
   if(a.post||a.stay){$('panelStatus').textContent='Ask your companion to follow you first.';return;}
   let options;
   if(aerial)options=[...dungeonLandmarks.map(m=>({...m,name:m.dungeon.name})),...trailPlaces.filter(o=>placeVisible(o)&&!['map','lost'].includes(o.id))];
   else if(state.trails.quests.bell===1)options=[placeById('lost')];
-  else options=chunks.flatMap(c=>c.fauna).filter(n=>isWild(n)&&!['bird','moth'].includes(n.s.form));
+  else options=chunks.flatMap(c=>c.fauna).filter(n=>isWild(n)&&!flies(n.s.form));
   const goal=options.filter(o=>distance(o,state.p)>12).sort((l,r)=>distance(l,state.p)-distance(r,state.p))[0];
   if(!goal){$('panelStatus').textContent='Try again farther along the trail.';return;}
   const name=goal.name||goal.s?.name||'Wildlife';markGoal(goal,name);
@@ -55,7 +69,7 @@ function tickNaturalist(){
  for(const c of chunks)for(const a of c.fauna){
   if(!isWild(a)||distance(a,state.p)>115)continue;
   if(isNightWild(a)&&nowNight&&distance(a,state.p)<75)called=true;
-  if(a.s.form==='bird'||a.s.form==='moth')continue;
+  if(flies(a.s.form))continue;
   const region=land(a.x,a.y).id,kind=skyAt(region,state.time).kind;
   const material=region===3||seasonIndex===3?'snow':['rain','downpour'].includes(kind)?'mud':null;
   if(!material){a.lastPrint=null;continue;}
@@ -80,13 +94,14 @@ function seasonDecor(g,x,y,at,n){
 }
 function gardenStage(o){if(!o.crop)return 0;return Math.min(3,1+Math.floor(Math.max(0,state.time-o.sown)/25));}
 function gardenVisitor(o){
- if(gardenStage(o)<3||o.crop==='berries'||nightOut())return null;
- const kind=o.crop==='sunbell'?4:11,id='visitor-'+o.id+'-'+(o.cycle||0);
+ if(gardenStage(o)<3||o.crop==='berries')return null;
+ const owl=o.crop==='rosewort';if(owl!==nightOut())return null;
+ const kind=owl?16:4,id='visitor-'+o.id+'-'+(o.cycle||0);
  const a={id,kind,s:species[kind],x:o.x+9,y:o.y-3,phase:0,face:1,moving:false,homeX:o.x,homeY:o.y};
  return isWild(a)?a:null;
 }
 function gardenMenu(o){
- const stage=gardenStage(o),body=menu('Garden plot',stage?('Growing '+o.crop+' · '+['','sprouts','in leaf','mature'][stage]):'Sow berries for food, or grow flowers to attract a visiting bird.');
+ const stage=gardenStage(o),body=menu('Garden plot',stage?('Growing '+o.crop+' · '+['','sprouts','in leaf','mature'][stage]):'Sunbells attract jays by day. Rosewort attracts owls after dusk. Berries grow food.');
  if(!stage){
   for(const crop of ['berries','sunbell','rosewort'])menuButton(body,'Sow '+crop+' · 1 berry',()=>{
    if(o.crop)return;if(state.bag.berries<1){$('panelStatus').textContent='Bring one berry for seed.';return;}

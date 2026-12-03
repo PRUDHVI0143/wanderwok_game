@@ -181,3 +181,20 @@ header.gameHead{gap:clamp(7px,1.5vw,20px)}.identity img{width:32px;height:32px;i
 .import-choice{display:flex;align-items:center;gap:8px;margin-top:15px}.import-choice input{width:19px;height:19px}#creatorStatus{color:#f8d996;font-size:14px}#creatorStatus:empty{margin:10px 0}
 #playerCard{display:flex;align-items:center;gap:6px;border:0;background:transparent;color:#efcf8e;font:700 12px var(--mono);pointer-events:auto;padding:2px 0;max-width:100%}#playerName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#cloudMark{flex:none;width:6px;height:6px;border-radius:50%;background:#a1d993}#cloudMark[data-state=pending]{background:#f1c272}#cloudMark[data-state=attention]{background:#f2947b}
 @media(max-width:540px){#loginPage{padding:max(22px,env(safe-area-inset-top)) 22px max(28px,env(safe-area-inset-bottom));background-position:72% center}.creator-grid{grid-template-columns:minmax(0,1fr)}.portrait-stage{display:flex;align-items:center;justify-content:center;gap:18px;padding:3px 8px}#portrait{width:92px}.creator-heading{margin-bottom:11px}.wardrobe fieldset{margin-top:8px}.color-option{width:42px}.creator-card{padding:15px}.login-copy{margin:auto 0 3vh}}
+
+.village-dialogue{display:flex;align-items:center;gap:14px;margin:.65rem 0 1rem}
+.village-dialogue canvas{width:62px;height:62px;flex:none;image-rendering:pixelated;border:2px solid #aea981;border-radius:6px}
+.village-dialogue p{margin:0}
+
+#panel.atlas{width:min(96vw,1460px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:12px clamp(10px,2vw,24px);overscroll-behavior:contain}
+.atlas .dialoghead{margin-bottom:8px}
+.atlas-map{display:block;width:100%;height:clamp(120px,calc(100dvh - 208px),74dvh);background:#314b40;outline:1px solid #849a78;border-radius:3px;image-rendering:pixelated;touch-action:none;cursor:grab}
+.atlas-map:active{cursor:grabbing}
+.atlas-map:focus-visible{outline:2px solid var(--gold)}
+.atlas-controls{display:flex;align-items:center;gap:6px;margin:9px 0}
+#panelBody .atlas-controls button{width:auto;min-width:44px;min-height:44px;margin:0;text-align:center;padding:4px 12px;font-size:20px}
+#panelBody .atlas-controls .atlas-center{margin-left:auto;font-size:15px}
+.atlas-zoom{min-width:4ch;text-align:center;font:600 14px var(--mono);color:var(--ivory)}
+.atlas-destinations summary{cursor:pointer;color:var(--gold);padding:10px 0;font-weight:650}
+.atlas-destinations summary:focus-visible{outline:2px solid var(--gold)}
+@media(max-width:620px){#panel.atlas{width:calc(100vw - 12px);padding:10px}.atlas-map{height:clamp(120px,calc(100dvh - 194px),76dvh)}}

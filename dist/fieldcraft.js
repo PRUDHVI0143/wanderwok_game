@@ -14,7 +14,7 @@ function readyNode(n,kind){
 }
 function updateSupplyTarget(force=false){
  const kind=supplyKind();
- if(!kind||activeDungeon||currentCabin){if(supplyTarget)miniAt=-10;supplyTarget=null;return;}
+ if(!kind||activeDungeon||currentCabin||state.island){if(supplyTarget)miniAt=-10;supplyTarget=null;return;}
  if(!force&&supplyTarget&&readyNode(supplyTarget,kind)&&t<searchAfter)return;
  if(!force&&!supplyTarget&&t<searchAfter)return;
  const prior=supplyTarget?.id;

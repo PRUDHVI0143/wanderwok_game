@@ -6,7 +6,11 @@ const wildNotes={
  deer:'Grazes on open ground, then bounds away when startled.',
  shell:'Explores its home range slowly, carrying its shelter along.',
  bird:'Patrols the sky above its home range in short, circling flights.',
- moth:'Flutters above the forest floor in search of nectar.'
+ moth:'Flutters above the forest floor in search of nectar.',
+ hare:'Takes short hops between patches of grass, ears held high.',
+ boar:'Roots through woodland soil with its tusked snout.',
+ owl:'Glides over dark groves and mountain clearings after dusk.',
+ seal:'Swims offshore and hauls out on sandy beaches.'
 };
 function isWild(a){return (!isNightWild(a)||nightOut())&&!bonded.has(a.id)&&!state.hunted[a.id];}
 function befriend(a,food='berries'){
@@ -33,7 +37,7 @@ function animalMenu(a){
   }
  }
 }
-function aimPoint(a){if(a.monster)return {x:a.x,y:a.y-7};return {x:a.x,y:a.y-((a.s.form==='bird'||a.s.form==='moth')?13:6)};}
+function aimPoint(a){if(a.monster)return {x:a.x,y:a.y-7};return {x:a.x,y:a.y-(flies(a.s.form)?13:6)};}
 function animalAhead(){
  const dx=vertical===0?face:0,dy=vertical;
  let best=null,closest=140;

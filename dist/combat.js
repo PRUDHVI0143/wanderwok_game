@@ -134,7 +134,7 @@ function showNearbyFoe(foes,p){
  foeReadout(best);
 }
 function tickCombat(dt,p){
- if(currentCabin){foeReadout(null);return true;}
+ if(currentCabin||(state.island&&!activeDungeon)){foeReadout(null);return true;}
  const enc=localEncounter();takeDrops(enc,p);
  if(activeDungeon){populateDungeon(activeDungeon);dungeonDirections(p);}
  else{

@@ -39,7 +39,7 @@ function openBag(){
  const bagArt=bagElement('div','pack-art');bagArt.append(itemIcon('bag'));
  const totals=bagElement('div','pack-totals');
  const count=supplies.reduce((n,s)=>n+state.bag[s.key],0);
- totals.append(bagElement('strong','',count+' supplies'),bagElement('span','',equipment().find(e=>e.slot===selection)?.name+' equipped'));
+ totals.append(bagElement('strong','',count+' supplies · '+state.trails.crowns+' crowns'),bagElement('span','',equipment().find(e=>e.slot===selection)?.name+' equipped'));
  summary.append(bagArt,totals);
  const craft=bagElement('button','pack-craft','Craft');craft.onclick=()=>recipeMenu();summary.append(craft);
  body.append(summary,bagElement('h3','pocket-heading','Materials'));
